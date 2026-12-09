@@ -18,6 +18,7 @@ const SELECT_BOOKINGS = `
          b.cancelled_at AS "cancelledAt",
          b.cancel_reason AS "cancelReason",
          b.checked_in_at AS "checkedInAt",
+         b.displaced_by AS "displacedBy",
          b.team_id AS "teamId",
          t.name AS "teamName",
          u.id AS "captainId",
@@ -42,6 +43,20 @@ const SELECT_BOOKINGS = `
   JOIN sports sp ON sp.id = f.sport_id
   JOIN users u ON u.id = b.captain_id
   LEFT JOIN teams t ON t.id = b.team_id`;
+
+// The booking concerns user :involvedUserId: captain, or a player invited
+// or joined.
+const INVOLVES_USER = `(b.captain_id = :involvedUserId OR EXISTS (
+  SELECT 1 FROM booking_participants p
+  WHERE p.booking_id = b.id AND p.user_id = :involvedUserId
+    AND p.status IN ('invited', 'joined')))`;
+
+// Upcoming: not ended yet, the soonest first. Past: ended, the latest first.
+const SCOPES = {
+  upcoming: { where: 's.ends_at > now()', order: 's.starts_at ASC, b.id ASC' },
+  past: { where: 's.ends_at <= now()', order: 's.starts_at DESC, b.id DESC' },
+  all: { where: 'TRUE', order: 's.starts_at DESC, b.id DESC' },
+};
 
 /**
  * Runs `work` in one transaction.
@@ -234,6 +249,92 @@ async function findById(id) {
   return row ?? null;
 }
 
+/**
+ * One page of bookings for GET /bookings.
+ * @param {{scope: string, involvedUserId: (number|undefined),
+ *     status: (string|undefined), facilityId: (number|undefined)}} filter
+ * @param {{page: number, pageSize: number}} page
+ * @return {Promise<{rows: Array<Object>, total: number}>}
+ */
+async function listPage(filter, { page, pageSize }) {
+  const scope = SCOPES[filter.scope];
+  const conditions = [scope.where];
+  const replacements = {};
+  if (filter.involvedUserId !== undefined) {
+    conditions.push(INVOLVES_USER);
+    replacements.involvedUserId = filter.involvedUserId;
+  }
+  if (filter.status !== undefined) {
+    conditions.push('b.status = :status');
+    replacements.status = filter.status;
+  }
+  if (filter.facilityId !== undefined) {
+    conditions.push('s.facility_id = :facilityId');
+    replacements.facilityId = filter.facilityId;
+  }
+  const where = conditions.join(' AND ');
+  const [{ total }] = await sequelize.query(
+    `SELECT count(*)::int AS total
+     FROM bookings b JOIN time_slots s ON s.id = b.slot_id
+     WHERE ${where}`,
+    { replacements, type: QueryTypes.SELECT },
+  );
+  const rows = await sequelize.query(
+    `${SELECT_BOOKINGS}
+     WHERE ${where}
+     ORDER BY ${scope.order}
+     LIMIT :limit OFFSET :offset`,
+    {
+      replacements: {
+        ...replacements,
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+      },
+      type: QueryTypes.SELECT,
+    },
+  );
+  return { rows, total };
+}
+
+/**
+ * The players of a booking, the captain first, then by name.
+ * @param {number} bookingId
+ * @return {Promise<Array<Object>>}
+ */
+function findParticipants(bookingId) {
+  return sequelize.query(
+    `SELECT u.id, u.full_name AS "fullName", u.email, u.role,
+            p.status, p.invited_at AS "invitedAt", p.joined_at AS "joinedAt",
+            (u.id = b.captain_id) AS "isCaptain"
+     FROM booking_participants p
+     JOIN users u ON u.id = p.user_id
+     JOIN bookings b ON b.id = p.booking_id
+     WHERE p.booking_id = :bookingId
+     ORDER BY (u.id = b.captain_id) DESC, u.full_name, u.id`,
+    { replacements: { bookingId }, type: QueryTypes.SELECT },
+  );
+}
+
+/**
+ * The payments of a booking, oldest first.
+ * @param {number} bookingId
+ * @return {Promise<Array<Object>>}
+ */
+function findPayments(bookingId) {
+  return sequelize.query(
+    `SELECT pa.id, pa.user_id AS "userId", pa.booking_id AS "bookingId",
+            pa.sanction_id AS "sanctionId", pa.amount, pa.method, pa.status,
+            pa.provider_ref AS "providerRef", pa.created_at AS "createdAt",
+            pa.refunded_at AS "refundedAt",
+            (pa.user_id = b.captain_id) AS "byCaptain"
+     FROM payments pa
+     JOIN bookings b ON b.id = pa.booking_id
+     WHERE pa.booking_id = :bookingId
+     ORDER BY pa.created_at, pa.id`,
+    { replacements: { bookingId }, type: QueryTypes.SELECT },
+  );
+}
+
 module.exports = {
   inTransaction,
   lockUser,
@@ -244,4 +345,7 @@ module.exports = {
   findTeamFor,
   create,
   findById,
+  listPage,
+  findParticipants,
+  findPayments,
 };

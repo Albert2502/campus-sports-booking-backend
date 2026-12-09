@@ -26,6 +26,60 @@ const createBookingBody = z.object({
     .default(false),
 });
 
+/**
+ * An id in the URL or the query string, which arrive as text.
+ * @param {string} message
+ * @return {import('zod').ZodNumber}
+ */
+const urlId = (message) =>
+  z.coerce
+    .number({ error: message })
+    .int({ error: message })
+    .positive({ error: message })
+    .max(2147483647, { error: message });
+
+const BOOKING_STATUSES = [
+  'pending',
+  'confirmed',
+  'checked_in',
+  'cancelled',
+  'released',
+  'no_show',
+];
+
+/** GET /bookings: filters and the page; `userId` is for the admin only. */
+const listBookingsQuery = z.object({
+  scope: z
+    .enum(['upcoming', 'past', 'all'], {
+      error: 'scope este upcoming, past sau all.',
+    })
+    .default('upcoming'),
+  status: z
+    .enum(BOOKING_STATUSES, {
+      error: `Starea este una dintre: ${BOOKING_STATUSES.join(', ')}.`,
+    })
+    .optional(),
+  userId: urlId('Id-ul utilizatorului este un număr.').optional(),
+  facilityId: urlId('Id-ul facilității este un număr.').optional(),
+  page: z.coerce
+    .number({ error: 'Pagina este un număr.' })
+    .int({ error: 'Pagina este un număr întreg.' })
+    .min(1, { error: 'Pagina începe de la 1.' })
+    .default(1),
+  pageSize: z.coerce
+    .number({ error: 'Mărimea paginii este un număr.' })
+    .int({ error: 'Mărimea paginii este un număr întreg.' })
+    .min(1, { error: 'Mărimea paginii este între 1 și 100.' })
+    .max(100, { error: 'Mărimea paginii este între 1 și 100.' })
+    .default(20),
+});
+
+const bookingParams = z.object({
+  bookingId: urlId('Id-ul rezervării este un număr.'),
+});
+
 module.exports = {
   createBookingBody,
+  listBookingsQuery,
+  bookingParams,
 };
