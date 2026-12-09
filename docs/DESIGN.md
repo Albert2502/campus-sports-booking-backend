@@ -301,6 +301,11 @@ booking/sanction, opening hours both-or-neither and `closes_at > opens_at`.
    *Rejected:* seeding automatically on start (the owner wants it manual; a seed that runs
    on every start would also clash with real data); a compose file in each repo (one file
    starts everything, and the frontend has no service of its own to run without the API).
+11. **Rules: GET /rules and PUT /rules (2026-12-09, CB-25).** GET is public; PUT (admin)
+   takes the whole `Rules` object, as in the contract, and overwrites the single
+   `booking_rules` row. The rules are read on every request, so a change applies to the
+   next booking without a restart. *Rejected:* PATCH with partial fields (the contract has
+   PUT with all fields required); caching the rules (a change would apply late).
 
 ---
 
