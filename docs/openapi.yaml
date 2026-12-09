@@ -610,7 +610,13 @@ paths:
         2. limita lunară (`MONTHLY_LIMIT_REACHED`, cu `details.auctionAvailable`);
         3. slotul e liber și în viitor (`SLOT_TAKEN`, `SLOT_IN_PAST`, `FACILITY_CLOSED` și pentru facilitățile
            în mentenanță); pentru un student, un slot din afara programului răspunde `NOT_FOUND`, ca și cum n-ar exista;
-        4. echipa, dacă e dată, are sportul facilității (`SPORT_MISMATCH`).
+        4. echipa, dacă e dată, există, utilizatorul e căpitanul sau membru al ei (`FORBIDDEN`) și are
+           sportul facilității (`SPORT_MISMATCH`);
+        5. `totalPlaces` nu depășește capacitatea facilității (`VALIDATION_ERROR`).
+
+        Coduri HTTP: `ACCOUNT_BLOCKED` 403, `NOT_FOUND` 404, `MONTHLY_LIMIT_REACHED` 422,
+        `FACILITY_CLOSED` 409, `SLOT_IN_PAST` 422, `SLOT_TAKEN` 409, `SPORT_MISMATCH` 422.
+        Limita lunară se socotește în luna slotului rezervat (ca în `v_monthly_bookings`).
 
         Dacă slotul costă (`pricePerHour` > 0), rezervarea e creată `pending` (slot reținut, HoldSlot) și
         clientul continuă cu `POST /bookings/{bookingId}/payments`. Altfel e creată direct
@@ -1475,7 +1481,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     Conflict:
-      description: Conflict cu starea curentă – de ex. `SLOT_TAKEN`, `SLOT_OVERLAP`, `ALREADY_PARTICIPANT`, `ALREADY_CANCELLED`
+      description: Conflict cu starea curentă – de ex. `SLOT_TAKEN`, `FACILITY_CLOSED`, `SLOT_OVERLAP`, `ALREADY_PARTICIPANT`, `ALREADY_CANCELLED`
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -1483,7 +1489,7 @@ components:
             code: SLOT_TAKEN
             message: Intervalul a fost rezervat între timp. Alege alt interval.
     Unprocessable:
-      description: Regulă de business încălcată – de ex. `MONTHLY_LIMIT_REACHED`, `CANCEL_WINDOW_PASSED`, `CHECKIN_TOO_EARLY`, `TEAM_FULL`, `BID_TOO_LOW`
+      description: Regulă de business încălcată – de ex. `MONTHLY_LIMIT_REACHED`, `SLOT_IN_PAST`, `SPORT_MISMATCH`, `CANCEL_WINDOW_PASSED`, `CHECKIN_TOO_EARLY`, `TEAM_FULL`, `BID_TOO_LOW`
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
