@@ -42,6 +42,8 @@ module.exports = {
   // The frontend; links in emails point there.
   appUrl: (process.env.APP_URL || 'http://localhost:5173').replace(/\/$/, ''),
   passwordResetExpiresInSeconds: 60 * 60,
+  // How long a pending booking holds its slot while the captain pays (CB-22).
+  bookingHoldMinutes: 10,
   // Outgoing email. Without SMTP_HOST nothing can be sent (tests use a
   // transport that keeps the messages in memory).
   mail: {

@@ -2,6 +2,25 @@ const { QueryTypes } = require('sequelize');
 
 const { sequelize } = require('../models');
 
+// SQL expressions over a time slot `s` and its facility `f`, shared with the
+// bookings queries.
+const SLOT_PRICE = `ROUND(EXTRACT(EPOCH FROM s.ends_at - s.starts_at) / 3600
+  * f.price_per_hour, 2)`;
+const SLOT_AVAILABILITY = `CASE
+  WHEN f.status = 'maintenance' OR EXISTS (
+    SELECT 1 FROM facility_closures c
+    WHERE c.facility_id = s.facility_id
+      AND tstzrange(c.starts_at, c.ends_at)
+          && tstzrange(s.starts_at, s.ends_at))
+    THEN 'closed'
+  WHEN EXISTS (
+    SELECT 1 FROM bookings b
+    WHERE b.slot_id = s.id
+      AND b.status IN ('pending', 'confirmed', 'checked_in'))
+    THEN 'occupied'
+  ELSE 'free'
+END`;
+
 // One query instead of models: availability needs EXISTS checks on bookings
 // and closures, and the day boundaries need the local time zone.
 const SELECT_SLOTS = `
@@ -12,22 +31,8 @@ const SELECT_SLOTS = `
          s.starts_at AS "startsAt",
          s.ends_at AS "endsAt",
          s.auction_closes_at AS "auctionClosesAt",
-         ROUND(EXTRACT(EPOCH FROM s.ends_at - s.starts_at) / 3600
-               * f.price_per_hour, 2) AS price,
-         CASE
-           WHEN f.status = 'maintenance' OR EXISTS (
-             SELECT 1 FROM facility_closures c
-             WHERE c.facility_id = s.facility_id
-               AND tstzrange(c.starts_at, c.ends_at)
-                   && tstzrange(s.starts_at, s.ends_at))
-             THEN 'closed'
-           WHEN EXISTS (
-             SELECT 1 FROM bookings b
-             WHERE b.slot_id = s.id
-               AND b.status IN ('pending', 'confirmed', 'checked_in'))
-             THEN 'occupied'
-           ELSE 'free'
-         END AS availability
+         ${SLOT_PRICE} AS price,
+         ${SLOT_AVAILABILITY} AS availability
   FROM time_slots s
   JOIN facilities f ON f.id = s.facility_id
   JOIN sports sp ON sp.id = f.sport_id`;
@@ -116,5 +121,8 @@ function find(filter) {
 }
 
 module.exports = {
+  SLOT_PRICE,
+  SLOT_AVAILABILITY,
+  WITHIN_OPENING_HOURS,
   find,
 };
