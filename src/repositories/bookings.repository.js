@@ -379,6 +379,20 @@ async function cancel(id, { cancelledBy, reason }, transaction) {
   );
 }
 
+/**
+ * Marks the booking's accepted payments as refunded.
+ * @param {number} bookingId
+ * @param {import('sequelize').Transaction} transaction
+ * @return {Promise<void>}
+ */
+async function refundPayments(bookingId, transaction) {
+  await sequelize.query(
+    `UPDATE payments SET status = 'refunded', refunded_at = now()
+     WHERE booking_id = :bookingId AND status = 'accepted'`,
+    { replacements: { bookingId }, transaction },
+  );
+}
+
 module.exports = {
   inTransaction,
   lockUser,
@@ -394,4 +408,5 @@ module.exports = {
   findPayments,
   lockBooking,
   cancel,
+  refundPayments,
 };
