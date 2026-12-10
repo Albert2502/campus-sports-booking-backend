@@ -3,7 +3,7 @@
 Where the project actually stands, kept up to date as milestones land and issues get fixed.
 `docs/DESIGN.md` is the decision record and changes rarely; this file changes often.
 
-_Last updated: 2026-12-09._
+_Last updated: 2026-12-10._
 
 ## Current work
 
@@ -15,11 +15,13 @@ _None._
 | --- | --- | --- |
 | **M0** | Planning: docs, schema v3, contract update, Jira sync (done 2026-11-12: CB-2, 4, 14, 15, 21, 30 edited; CB-44, 45, 46 created) | Done 2026-11-13 (PR #1 merged; openapi also on Confluence "Document swagger", attachment v2) |
 | **M1** | Lab 6: CB-2 repo setup, CB-3 Express server, CB-4 database, CB-14 facilities API, CB-44 facility images API | Done 2026-11-27: CB-2, CB-3 (PR #2, 2026-11-20); CB-4 (docker-compose PR #8); CB-14 (PR #6); CB-44 (reviewed in PR #7, merged into `main` by PR #11). Done out of order, ahead of M1: CB-7, CB-8, CB-9 (PR #2), CB-47, CB-49, CB-10 (PRs #3–#5, 2026-11-20) |
-| **M2** | MVP backend tasks from Jira CB (planned after M1) | In progress: CB-15 slots API (PR #9, merged 2026-11-27); CB-35, CB-36 users administration (PR #10, merged 2026-11-27); CB-25 rules API, CB-21 POST /bookings, CB-22 slot hold and release job, CB-23 GET /bookings and GET /bookings/{id} (one PR per task, stacked, in review) |
+| **M2** | MVP backend tasks from Jira CB (planned after M1) | In progress: CB-15 slots API (PR #9, merged 2026-11-27); CB-35, CB-36 users administration (PR #10, merged 2026-11-27); CB-25 rules API, CB-21 POST /bookings, CB-22 slot hold and release job, CB-23 GET /bookings and GET /bookings/{id} (one PR per task, #14–#17, stacked, in review); CB-24 captain's cancellation (stacked on #17) |
 
 ## Bugs found and fixed
 
-_None yet._
+- **Tests, CB-24:** now and then every test of a file failed at once. Cause: `beforeAll`
+  rebuilds the test database, which takes about 4 s and sometimes more than Jest's default
+  5 s hook timeout. Fix: `testTimeout` 30 s in `package.json`.
 
 ## Open issues
 
@@ -48,9 +50,11 @@ _None yet._
   `src/services/bookings.service.js`; CB-31 and CB-32 add them.
 - `GET /slots` shows a pending booking whose hold has expired as `occupied` until the job's
   next run (at most a minute); `POST /bookings` already treats that slot as free.
-- Cancelling (CB-24), paying (CB-30) and the admin's cancel (CB-37) are not built yet; a
-  payment for an expired hold must be refused there.
-- The `openapi.yaml` changes for bookings (status codes, list and detail rules) must be
+- Paying (CB-30) and the admin's cancel (CB-37) are not built yet; a payment for an expired
+  hold or a cancelled booking must be refused there.
+- `TODO(CB-32)` in `src/services/notifications.service.js`: a failed cancellation email is
+  only logged; CB-32 adds retries and templates.
+- The `openapi.yaml` changes for bookings (status codes, list, detail and cancel rules) must be
   copied to the frontend repo's contract.
 
 ## Not yet verified
