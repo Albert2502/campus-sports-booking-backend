@@ -1,5 +1,6 @@
 const env = require('../config/env');
 const AppError = require('../errors/app-error');
+const fieldError = require('../errors/field-error');
 const bookingsRepository = require('../repositories/bookings.repository');
 const rulesRepository = require('../repositories/rules.repository');
 const bookingsService = require('./bookings.service');
@@ -68,14 +69,20 @@ function checkFreeCancellation(booking, rules) {
 }
 
 /**
- * POST /bookings/{bookingId}/cancel (CB-24): the captain's free
- * cancellation. The other players are told by email.
+ * POST /bookings/{bookingId}/cancel: the captain's free cancellation
+ * (CB-24), or the admin's, of any booking at any time, with a reason and
+ * the accepted payments refunded (CB-37). The others are told by email.
  * @param {number} bookingId
  * @param {{id: number, role: string}} user
  * @param {{reason: (string|undefined)}} input
  * @return {Promise<Object>} the cancelled booking, as `BookingDetail`
  */
 async function cancelBooking(bookingId, user, input) {
+  const isAdmin = user.role === 'admin';
+  const reason = input.reason || null;
+  if (isAdmin && reason === null) {
+    throw fieldError('reason', 'Scrie motivul anulării.');
+  }
   const rules = await rulesRepository.getRules();
   await bookingsRepository.inTransaction(async (transaction) => {
     const booking = await bookingsRepository.lockBooking(
@@ -85,7 +92,7 @@ async function cancelBooking(bookingId, user, input) {
     if (!booking) {
       throw new AppError(404, 'NOT_FOUND', 'Rezervarea nu există.');
     }
-    if (booking.captainId !== user.id) {
+    if (!isAdmin && booking.captainId !== user.id) {
       throw new AppError(
         403,
         'FORBIDDEN',
@@ -93,12 +100,19 @@ async function cancelBooking(bookingId, user, input) {
       );
     }
     checkNotCancelled(booking);
-    checkFreeCancellation(booking, rules);
+    if (!isAdmin) {
+      checkFreeCancellation(booking, rules);
+    }
     await bookingsRepository.cancel(
       bookingId,
-      { cancelledBy: user.id, reason: input.reason || null },
+      { cancelledBy: user.id, reason },
       transaction,
     );
+    if (isAdmin) {
+      // TODO(CB-29): also ask the payment provider for the refund; until
+      // then no real money is charged, so there is none to send back.
+      await bookingsRepository.refundPayments(bookingId, transaction);
+    }
   });
   const booking = await bookingsService.getBooking(bookingId, user);
   // Not awaited: the cancellation does not wait for the mail server.

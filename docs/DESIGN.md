@@ -368,6 +368,15 @@ booking/sanction, opening hours both-or-neither and `closes_at > opens_at`.
    *Rejected:* a separate code for paid bookings (the contract names
    `CANCEL_WINDOW_PASSED`); only writing to `notifications` (its `sent_at` would claim an
    email that nobody got).
+16. **The admin cancels any booking (2026-12-10, CB-37).** The same endpoint: for the admin,
+   `reason` is required (400 `VALIDATION_ERROR` on `reason`), also for their own bookings,
+   and neither the 4-hour limit nor a payment stops them; only a `cancelled` or `released`
+   booking answers 409. `bookings.cancelled_by` keeps the admin, and in the same
+   transaction every accepted payment, other players' too, becomes `refunded` with
+   `refunded_at`. Asking the provider for the money comes with the provider (CB-29); until
+   then nobody is really charged. The captain and the players get the cancellation email,
+   with the reason. *Rejected:* a separate admin endpoint (the contract has one); refusing
+   to cancel checked-in or no-show bookings (the contract says any booking, at any time).
 
 ---
 

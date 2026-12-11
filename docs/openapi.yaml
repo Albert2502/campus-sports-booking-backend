@@ -695,7 +695,8 @@ paths:
         Căpitanul poate anula gratuit cu cel puțin `rules.freeCancelHours` (4) ore înainte, dacă rezervarea
         nu e plătită; altfel `CANCEL_WINDOW_PASSED`. Politica pentru rezervările plătite e încă de stabilit;
         dacă se aprobă o rambursare, răspunsul conține plata cu `status = refunded`.
-        Administratorul poate anula orice rezervare, oricând, cu un motiv. Participanții sunt notificați.
+        Administratorul poate anula orice rezervare, oricând, cu un motiv (fără motiv: `VALIDATION_ERROR` 400);
+        plățile acceptate devin `refunded`. Căpitanul și participanții sunt notificați, mai puțin cel care anulează.
 
         Coduri HTTP: `FORBIDDEN` 403 (un jucător care nu e căpitan), `ALREADY_CANCELLED` 409 (și pentru o
         rezervare `released`), `CANCEL_WINDOW_PASSED` 422 (prea târziu, cu `details.freeCancelUntil`, sau
