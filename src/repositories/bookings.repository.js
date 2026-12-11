@@ -78,17 +78,15 @@ async function lockUser(userId, transaction) {
 
 /**
  * Locks the slot's row until the end of the transaction, so two bookings of
- * the same slot are checked one after the other, and reads what a booking
- * needs to know about it.
+ * the same slot are checked one after the other. The lock has its own
+ * statement: under READ COMMITTED the next statements then see the bookings
+ * committed while this one waited, which the subqueries of a single
+ * SELECT ... FOR UPDATE would not see.
  * @param {number} slotId
- * @param {string} timeZone for the opening hours
  * @param {import('sequelize').Transaction} transaction
- * @return {Promise<?Object>}
+ * @return {Promise<void>}
  */
-async function lockSlot(slotId, timeZone, transaction) {
-  // The lock comes first, in its own statement: under READ COMMITTED the
-  // next statement then sees the bookings committed while this one waited,
-  // which a single SELECT ... FOR UPDATE would not see in its subqueries.
+async function lockSlot(slotId, transaction) {
   await sequelize.query(
     'SELECT 1 FROM time_slots WHERE id = :slotId FOR UPDATE',
     {
@@ -96,6 +94,40 @@ async function lockSlot(slotId, timeZone, transaction) {
       transaction,
     },
   );
+}
+
+/**
+ * Marks `released` the pending bookings whose hold has expired (CB-22);
+ * confirmed bookings are never touched.
+ * @param {number} holdMinutes
+ * @param {{slotId: (number|undefined),
+ *     transaction: (import('sequelize').Transaction|undefined)}=} options
+ *     `slotId` limits the release to one slot
+ * @return {Promise<number>} how many bookings were released
+ */
+async function releaseExpiredHolds(holdMinutes, options = {}) {
+  const [rows] = await sequelize.query(
+    `UPDATE bookings SET status = 'released'
+     WHERE status = 'pending'
+       AND created_at <= now() - make_interval(mins => :holdMinutes)
+       ${options.slotId === undefined ? '' : 'AND slot_id = :slotId'}
+     RETURNING id`,
+    {
+      replacements: { holdMinutes, slotId: options.slotId },
+      transaction: options.transaction,
+    },
+  );
+  return rows.length;
+}
+
+/**
+ * What a booking needs to know about the slot.
+ * @param {number} slotId
+ * @param {string} timeZone for the opening hours
+ * @param {import('sequelize').Transaction} transaction
+ * @return {Promise<?Object>}
+ */
+async function findSlotForBooking(slotId, timeZone, transaction) {
   const [slot] = await sequelize.query(
     `SELECT s.id,
             s.starts_at AS "startsAt",
@@ -206,6 +238,8 @@ module.exports = {
   inTransaction,
   lockUser,
   lockSlot,
+  releaseExpiredHolds,
+  findSlotForBooking,
   countInMonthOf,
   findTeamFor,
   create,

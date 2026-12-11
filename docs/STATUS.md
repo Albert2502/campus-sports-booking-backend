@@ -15,7 +15,7 @@ _None._
 | --- | --- | --- |
 | **M0** | Planning: docs, schema v3, contract update, Jira sync (done 2026-11-12: CB-2, 4, 14, 15, 21, 30 edited; CB-44, 45, 46 created) | Done 2026-11-13 (PR #1 merged; openapi also on Confluence "Document swagger", attachment v2) |
 | **M1** | Lab 6: CB-2 repo setup, CB-3 Express server, CB-4 database, CB-14 facilities API, CB-44 facility images API | Done 2026-11-27: CB-2, CB-3 (PR #2, 2026-11-20); CB-4 (docker-compose PR #8); CB-14 (PR #6); CB-44 (reviewed in PR #7, merged into `main` by PR #11). Done out of order, ahead of M1: CB-7, CB-8, CB-9 (PR #2), CB-47, CB-49, CB-10 (PRs #3–#5, 2026-11-20) |
-| **M2** | MVP backend tasks from Jira CB (planned after M1) | In progress: CB-15 slots API (PR #9, merged 2026-11-27); CB-35, CB-36 users administration (PR #10, merged 2026-11-27); CB-25 rules API, CB-21 POST /bookings (one PR per task, stacked, in review) |
+| **M2** | MVP backend tasks from Jira CB (planned after M1) | In progress: CB-15 slots API (PR #9, merged 2026-11-27); CB-35, CB-36 users administration (PR #10, merged 2026-11-27); CB-25 rules API, CB-21 POST /bookings, CB-22 slot hold and release job (one PR per task, stacked, in review) |
 
 ## Bugs found and fixed
 
@@ -46,6 +46,10 @@ _None yet._
 - `GET /users/me/sanctions` (blocked profile) is in the contract but not part of CB-36.
 - A confirmed booking (free slot) gets no QR code or email yet: `TODO(CB-31)` in
   `src/services/bookings.service.js`; CB-31 and CB-32 add them.
+- `GET /slots` shows a pending booking whose hold has expired as `occupied` until the job's
+  next run (at most a minute); `POST /bookings` already treats that slot as free.
+- Cancelling (CB-24), paying (CB-30) and the admin's cancel (CB-37) are not built yet; a
+  payment for an expired hold must be refused there.
 - The `openapi.yaml` changes for bookings (status codes, list and detail rules) must be
   copied to the frontend repo's contract.
 
@@ -71,6 +75,8 @@ _None yet._
   (689 slots) in about 12 ms, one day in about 3 ms. No test checks it.
 - Two admins blocking or unblocking the same account at once: the row lock on `users` is
   reasoned through, not covered by a concurrency test.
+- The release job was checked by calling it from the tests and by its next run time; it
+  was not watched running under `npm run dev`.
 - Real delivery of the reset email through Ethereal: the dev container cannot open SMTP
   connections. To check locally: put an Ethereal inbox in `.env` (`SMTP_*`), request a
   reset for `ana@campus.test` and open the message on https://ethereal.email.

@@ -332,6 +332,17 @@ booking/sanction, opening hours both-or-neither and `closes_at > opens_at`.
    *Rejected:* the current month for the limit (a student could book every day of next
    month on the last day of this one); relying on the unique index alone (the second
    request would get a 500 instead of `SLOT_TAKEN`); letting any user book with any team.
+13. **Temporary hold, the release job (2026-12-09, CB-22).** A pending booking holds its
+   slot `env.bookingHoldMinutes` (10) minutes from `created_at`; it is a constant, not a
+   `booking_rules` column, because the contract fixes it at 10 and a new column needs a
+   migration. A node-cron job (`src/jobs/release-expired-holds.js`, started by
+   `server.js`, not by `app.js`, so the tests never schedule it) runs every minute
+   with `noOverlap` and marks expired pending bookings `released`; confirmed ones are never
+   touched. POST /bookings also releases the expired holds of the slot it books, so a slot
+   is bookable as soon as its hold ends, without waiting for the job. A failed run is
+   logged (node-cron would only emit an event). `node-cron` 4.6 is added for this, as
+   planned in §4. *Rejected:* `setInterval` (the stack names node-cron); a
+   `booking_rules.hold_minutes` column (migration, and the contract says 10).
 
 ---
 

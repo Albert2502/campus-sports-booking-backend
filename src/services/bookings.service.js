@@ -235,8 +235,14 @@ async function createBooking(user, input) {
     if (isBlocked(account)) {
       throw blockedError(account);
     }
+    await bookingsRepository.lockSlot(input.slotId, transaction);
+    // A hold that expired since the job's last run must not keep the slot.
+    await bookingsRepository.releaseExpiredHolds(env.bookingHoldMinutes, {
+      slotId: input.slotId,
+      transaction,
+    });
     const slot = checkSlotExists(
-      await bookingsRepository.lockSlot(
+      await bookingsRepository.findSlotForBooking(
         input.slotId,
         env.timeZone,
         transaction,
@@ -273,6 +279,16 @@ async function createBooking(user, input) {
   return bookingView(id);
 }
 
+/**
+ * The scheduler's job (CB-22): releases the pending bookings not paid within
+ * `env.bookingHoldMinutes`, so their slots are free again.
+ * @return {Promise<number>} how many bookings were released
+ */
+function releaseExpiredHolds() {
+  return bookingsRepository.releaseExpiredHolds(env.bookingHoldMinutes);
+}
+
 module.exports = {
   createBooking,
+  releaseExpiredHolds,
 };
