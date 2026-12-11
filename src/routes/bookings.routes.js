@@ -5,6 +5,7 @@ const { requireAuth } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const {
   bookingParams,
+  cancelBookingBody,
   createBookingBody,
   listBookingsQuery,
 } = require('../validation/booking');
@@ -28,6 +29,13 @@ router.get(
   requireAuth,
   validate(bookingParams, 'params'),
   bookingsController.getBooking,
+);
+router.post(
+  '/:bookingId/cancel',
+  requireAuth,
+  validate(bookingParams, 'params'),
+  validate(cancelBookingBody),
+  bookingsController.cancelBooking,
 );
 
 module.exports = router;

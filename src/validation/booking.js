@@ -78,8 +78,19 @@ const bookingParams = z.object({
   bookingId: urlId('Id-ul rezervării este un număr.'),
 });
 
+/** POST /bookings/{bookingId}/cancel: `CancelRequest`, optional. */
+const cancelBookingBody = z.object({
+  reason: z
+    .string({ error: 'Motivul este un text.' })
+    .trim()
+    // bookings.cancel_reason is VARCHAR(200).
+    .max(200, { error: 'Motivul are cel mult 200 de caractere.' })
+    .optional(),
+});
+
 module.exports = {
   createBookingBody,
   listBookingsQuery,
   bookingParams,
+  cancelBookingBody,
 };

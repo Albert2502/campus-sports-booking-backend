@@ -355,6 +355,19 @@ booking/sanction, opening hours both-or-neither and `closes_at > opens_at`.
    bookings. *Rejected:* showing every payment to every player (other players' payments
    are not theirs to see); `upcoming` by start time (a game in progress would vanish from
    "Viitoare").
+15. **Cancelling by the captain (2026-12-10, CB-24).** `POST /bookings/{id}/cancel`, in one
+   transaction with the booking's row locked: 404 unknown, 403 anyone but the captain, 409
+   `ALREADY_CANCELLED` for a `cancelled` or `released` booking, then 422
+   `CANCEL_WINDOW_PASSED` when somebody's payment was accepted (as the contract says; what
+   happens to paid bookings is still open), when the booking is checked in or a no-show, or
+   when less than `free_cancel_hours` are left. A blocked captain can cancel. The answer is
+   the `BookingDetail`, so the client sees the new state without another request.
+   - The invited and joined players get an email (nodemailer, sent without waiting), each
+     recorded in `notifications` (`booking_cancelled`) once sent. A failed email is logged
+     and does not undo the cancellation. Retries and templates are CB-32.
+   *Rejected:* a separate code for paid bookings (the contract names
+   `CANCEL_WINDOW_PASSED`); only writing to `notifications` (its `sent_at` would claim an
+   email that nobody got).
 
 ---
 

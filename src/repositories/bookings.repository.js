@@ -335,6 +335,50 @@ function findPayments(bookingId) {
   );
 }
 
+/**
+ * Locks the booking's row until the end of the transaction, then reads what
+ * a cancellation checks. The lock has its own statement for the same reason
+ * as in lockSlot: the payments are read after the wait.
+ * @param {number} id
+ * @param {import('sequelize').Transaction} transaction
+ * @return {Promise<?{captainId: number, status: string, startsAt: Date,
+ *     isPaid: boolean}>}
+ */
+async function lockBooking(id, transaction) {
+  await sequelize.query('SELECT 1 FROM bookings WHERE id = :id FOR UPDATE', {
+    replacements: { id },
+    transaction,
+  });
+  const [booking] = await sequelize.query(
+    `SELECT b.captain_id AS "captainId", b.status,
+            s.starts_at AS "startsAt",
+            EXISTS (SELECT 1 FROM payments pa
+                    WHERE pa.booking_id = b.id AND pa.status = 'accepted')
+              AS "isPaid"
+     FROM bookings b
+     JOIN time_slots s ON s.id = b.slot_id
+     WHERE b.id = :id`,
+    { replacements: { id }, type: QueryTypes.SELECT, transaction },
+  );
+  return booking ?? null;
+}
+
+/**
+ * @param {number} id
+ * @param {{cancelledBy: number, reason: ?string}} fields
+ * @param {import('sequelize').Transaction} transaction
+ * @return {Promise<void>}
+ */
+async function cancel(id, { cancelledBy, reason }, transaction) {
+  await sequelize.query(
+    `UPDATE bookings
+     SET status = 'cancelled', cancelled_at = now(),
+         cancelled_by = :cancelledBy, cancel_reason = :reason
+     WHERE id = :id`,
+    { replacements: { id, cancelledBy, reason }, transaction },
+  );
+}
+
 module.exports = {
   inTransaction,
   lockUser,
@@ -348,4 +392,6 @@ module.exports = {
   listPage,
   findParticipants,
   findPayments,
+  lockBooking,
+  cancel,
 };
