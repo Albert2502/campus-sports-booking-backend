@@ -573,8 +573,11 @@ paths:
       tags: [Rezervări]
       summary: Rezervările mele (sau toate, pentru admin)
       description: |
-        Utilizatorii văd rezervările în care sunt căpitan sau participant (ecranul 06).
-        Administratorul vede toate rezervările și poate filtra după `userId` și `facilityId`.
+        Utilizatorii văd rezervările în care sunt căpitan sau participant invitat ori înscris (ecranul 06).
+        Administratorul vede toate rezervările și poate filtra după `userId` și `facilityId`;
+        `userId` trimis de alt rol răspunde `FORBIDDEN`.
+        `upcoming` = rezervările al căror slot nu s-a terminat, cele mai apropiate primele;
+        `past` = cele terminate, cele mai recente primele; `all` = toate, cele mai recente primele.
       operationId: listBookings
       parameters:
         - name: scope
@@ -586,7 +589,7 @@ paths:
           schema: { $ref: '#/components/schemas/BookingStatus' }
         - name: userId
           in: query
-          description: Doar pentru admin
+          description: Doar pentru admin; rezervările în care utilizatorul e căpitan sau participant
           schema: { type: integer }
         - name: facilityId
           in: query
@@ -599,7 +602,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BookingPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Rezervări]
       summary: Creează o rezervare (CreateBooking)
@@ -647,7 +652,9 @@ paths:
     get:
       tags: [Rezervări]
       summary: Detaliile unei rezervări (ecranul 05)
-      description: Accesibil căpitanului, participanților și administratorului.
+      description: |
+        Accesibil căpitanului, participanților invitați sau înscriși și administratorului.
+        Plățile: administratorul și căpitanul le văd pe toate, un participant doar pe ale lui.
       operationId: getBooking
       responses:
         '200':

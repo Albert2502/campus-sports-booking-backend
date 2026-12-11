@@ -343,6 +343,18 @@ booking/sanction, opening hours both-or-neither and `closes_at > opens_at`.
    logged (node-cron would only emit an event). `node-cron` 4.6 is added for this, as
    planned in §4. *Rejected:* `setInterval` (the stack names node-cron); a
    `booking_rules.hold_minutes` column (migration, and the contract says 10).
+14. **Listing and reading bookings (2026-12-09, CB-23).** `GET /bookings` shows a user the
+   bookings where they are captain or an `invited`/`joined` player; the admin sees all of
+   them, and `userId` (admin only, otherwise 403) narrows to one user in the same sense.
+   `upcoming` = the slot has not ended (soonest first), `past` = ended (latest first),
+   `all` = latest first; `status` and `facilityId` filter further; pages as in §6.
+   `GET /bookings/{id}` is for the admin, the captain and invited or joined players (403
+   for others, 404 for an unknown id); the admin and the captain see every payment, a
+   player only their own. A payment's `purpose` is `booking` when the captain paid it and
+   `open_match_place` otherwise. `freeCancelUntil` is given only for pending and confirmed
+   bookings. *Rejected:* showing every payment to every player (other players' payments
+   are not theirs to see); `upcoming` by start time (a game in progress would vanish from
+   "Viitoare").
 
 ---
 

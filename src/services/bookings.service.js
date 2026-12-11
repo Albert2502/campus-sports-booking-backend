@@ -2,7 +2,9 @@ const env = require('../config/env');
 const AppError = require('../errors/app-error');
 const fieldError = require('../errors/field-error');
 const bookingsRepository = require('../repositories/bookings.repository');
+const facilitiesRepository = require('../repositories/facilities.repository');
 const rulesRepository = require('../repositories/rules.repository');
+const { toFacility } = require('./facilities.service');
 const { monthlyLimitFor } = require('./rules.service');
 
 const MINUTE_MS = 60 * 1000;
@@ -280,6 +282,117 @@ async function createBooking(user, input) {
 }
 
 /**
+ * GET /bookings (CB-23): the user's bookings, as captain or as an invited or
+ * joined player; the admin sees all of them, or those of `userId`.
+ * @param {{scope: string, status: (string|undefined),
+ *     userId: (number|undefined), facilityId: (number|undefined),
+ *     page: number, pageSize: number}} query
+ * @param {{id: number, role: string}} user
+ * @return {Promise<{items: Array<Object>, meta: Object}>} a `BookingPage`
+ */
+async function listBookings(query, user) {
+  const isAdmin = user.role === 'admin';
+  if (query.userId !== undefined && !isAdmin) {
+    throw new AppError(
+      403,
+      'FORBIDDEN',
+      'Doar administratorul poate vedea rezervările altui utilizator.',
+    );
+  }
+  const { page, pageSize } = query;
+  const [rules, { rows, total }] = await Promise.all([
+    rulesRepository.getRules(),
+    bookingsRepository.listPage(
+      {
+        scope: query.scope,
+        involvedUserId: isAdmin ? query.userId : user.id,
+        status: query.status,
+        facilityId: query.facilityId,
+      },
+      { page, pageSize },
+    ),
+  ]);
+  return {
+    items: rows.map((row) => toBooking(row, rules)),
+    meta: { page, pageSize, total },
+  };
+}
+
+/**
+ * The `Payment` shape from openapi.yaml.
+ * @param {Object} row from bookingsRepository.findPayments
+ * @return {Object}
+ */
+function toPayment(row) {
+  return {
+    id: row.id,
+    userId: row.userId,
+    bookingId: row.bookingId,
+    sanctionId: row.sanctionId,
+    // The captain pays the booking; anyone else pays a place in it.
+    purpose: row.byCaptain ? 'booking' : 'open_match_place',
+    // NUMERIC comes back from pg as a string.
+    amount: Number(row.amount),
+    method: row.method,
+    status: row.status,
+    providerRef: row.providerRef,
+    createdAt: row.createdAt,
+    refundedAt: row.refundedAt,
+  };
+}
+
+/**
+ * GET /bookings/{bookingId} (CB-23): for the admin, the captain and the
+ * invited or joined players. Only the admin and the captain see every
+ * payment; a player sees their own.
+ * @param {number} bookingId
+ * @param {{id: number, role: string}} user
+ * @return {Promise<Object>} the `BookingDetail`
+ */
+async function getBooking(bookingId, user) {
+  const row = await bookingsRepository.findById(bookingId);
+  if (!row) {
+    throw new AppError(404, 'NOT_FOUND', 'Rezervarea nu există.');
+  }
+  const participants = await bookingsRepository.findParticipants(bookingId);
+  const isAdmin = user.role === 'admin';
+  const isCaptain = row.captainId === user.id;
+  const isPlayer = participants.some(
+    (participant) =>
+      participant.id === user.id &&
+      ['invited', 'joined'].includes(participant.status),
+  );
+  if (!isAdmin && !isCaptain && !isPlayer) {
+    throw new AppError(403, 'FORBIDDEN', 'Nu ai acces la această rezervare.');
+  }
+  const [rules, facility, payments] = await Promise.all([
+    rulesRepository.getRules(),
+    facilitiesRepository.findById(row.facilityId),
+    bookingsRepository.findPayments(bookingId),
+  ]);
+  return {
+    ...toBooking(row, rules),
+    facility: toFacility(facility),
+    participants: participants.map((participant) => ({
+      user: {
+        id: participant.id,
+        fullName: participant.fullName,
+        email: participant.email,
+        role: participant.role,
+      },
+      status: participant.status,
+      isCaptain: participant.isCaptain,
+      invitedAt: participant.invitedAt,
+      joinedAt: participant.joinedAt,
+    })),
+    payments: payments
+      .filter((payment) => isAdmin || isCaptain || payment.userId === user.id)
+      .map(toPayment),
+    displacedBy: row.displacedBy,
+  };
+}
+
+/**
  * The scheduler's job (CB-22): releases the pending bookings not paid within
  * `env.bookingHoldMinutes`, so their slots are free again.
  * @return {Promise<number>} how many bookings were released
@@ -290,5 +403,7 @@ function releaseExpiredHolds() {
 
 module.exports = {
   createBooking,
+  listBookings,
+  getBooking,
   releaseExpiredHolds,
 };

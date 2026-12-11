@@ -6,6 +6,18 @@ async function createBooking(req, res) {
     .json(await bookingsService.createBooking(req.user, req.valid.body));
 }
 
+async function listBookings(req, res) {
+  res.json(await bookingsService.listBookings(req.valid.query, req.user));
+}
+
+async function getBooking(req, res) {
+  res.json(
+    await bookingsService.getBooking(req.valid.params.bookingId, req.user),
+  );
+}
+
 module.exports = {
   createBooking,
+  listBookings,
+  getBooking,
 };

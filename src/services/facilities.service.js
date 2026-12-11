@@ -169,6 +169,7 @@ async function updateFacility(id, input) {
 }
 
 module.exports = {
+  toFacility,
   listSports,
   listFacilities,
   getFacility,
