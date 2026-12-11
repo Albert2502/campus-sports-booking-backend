@@ -15,7 +15,7 @@ _None._
 | --- | --- | --- |
 | **M0** | Planning: docs, schema v3, contract update, Jira sync (done 2026-11-12: CB-2, 4, 14, 15, 21, 30 edited; CB-44, 45, 46 created) | Done 2026-11-13 (PR #1 merged; openapi also on Confluence "Document swagger", attachment v2) |
 | **M1** | Lab 6: CB-2 repo setup, CB-3 Express server, CB-4 database, CB-14 facilities API, CB-44 facility images API | Done 2026-11-27: CB-2, CB-3 (PR #2, 2026-11-20); CB-4 (docker-compose PR #8); CB-14 (PR #6); CB-44 (reviewed in PR #7, merged into `main` by PR #11). Done out of order, ahead of M1: CB-7, CB-8, CB-9 (PR #2), CB-47, CB-49, CB-10 (PRs #3–#5, 2026-11-20) |
-| **M2** | MVP backend tasks from Jira CB (planned after M1) | In progress: CB-15 slots API (PR #9, merged 2026-11-27); CB-35, CB-36 users administration (PR #10, merged 2026-11-27); CB-25 rules API (one PR per task, stacked, in review) |
+| **M2** | MVP backend tasks from Jira CB (planned after M1) | In progress: CB-15 slots API (PR #9, merged 2026-11-27); CB-35, CB-36 users administration (PR #10, merged 2026-11-27); CB-25 rules API, CB-21 POST /bookings (one PR per task, stacked, in review) |
 
 ## Bugs found and fixed
 
@@ -38,15 +38,16 @@ _None yet._
   (`express-rate-limit` is in the planned stack, DESIGN §4).
 - `APP_URL` falls back to `http://localhost:5173`; a deployment would have to set it, or
   reset links would point to localhost (no deployment is planned).
-- The opening-hours rule (students do not see or book slots outside a facility's hours,
-  DESIGN §3) is applied by `GET /slots` (CB-15); bookings (CB-21) still have to apply it.
 - `POST /slots` (admin creates slots) is in the contract but not in CB-15; until it
   exists, local slots come from `npm run db:dev-slots` (DESIGN §5, 7).
 - Expired sanctions do not reopen accounts by themselves: `users.status` stays `blocked`
   after `ends_at` until an admin lifts the sanction (no job yet; `lift_method = expired` is
-  unused). Bookings (CB-21) should treat `blocked_until` in the past as not blocked.
-- `ACCOUNT_BLOCKED` on booking comes with `POST /bookings` (CB-21); `GET /users/me/sanctions`
-  (blocked profile) is in the contract but not part of CB-36.
+  unused). `POST /bookings` already treats a past `blocked_until` as not blocked.
+- `GET /users/me/sanctions` (blocked profile) is in the contract but not part of CB-36.
+- A confirmed booking (free slot) gets no QR code or email yet: `TODO(CB-31)` in
+  `src/services/bookings.service.js`; CB-31 and CB-32 add them.
+- The `openapi.yaml` changes for bookings (status codes, list and detail rules) must be
+  copied to the frontend repo's contract.
 
 ## Not yet verified
 

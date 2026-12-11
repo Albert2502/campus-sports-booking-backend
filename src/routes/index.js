@@ -2,6 +2,7 @@ const express = require('express');
 
 const { sequelize } = require('../models');
 const authRoutes = require('./auth.routes');
+const bookingsRoutes = require('./bookings.routes');
 const facilitiesRoutes = require('./facilities.routes');
 const rulesRoutes = require('./rules.routes');
 const sanctionsRoutes = require('./sanctions.routes');
@@ -18,6 +19,7 @@ router.get('/health', async (req, res) => {
 
 router.use('/auth', authRoutes);
 router.use('/users', usersRoutes);
+router.use('/bookings', bookingsRoutes);
 router.use('/facilities', facilitiesRoutes);
 router.use('/rules', rulesRoutes);
 router.use('/sanctions', sanctionsRoutes);

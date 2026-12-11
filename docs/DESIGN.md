@@ -306,6 +306,32 @@ booking/sanction, opening hours both-or-neither and `closes_at > opens_at`.
    `booking_rules` row. The rules are read on every request, so a change applies to the
    next booking without a restart. *Rejected:* PATCH with partial fields (the contract has
    PUT with all fields required); caching the rules (a change would apply late).
+12. **Creating a booking, POST /bookings (2026-12-09, CB-21).** One transaction, with the
+   user's row and then the slot's row locked (`FOR UPDATE`), in this order of checks:
+   blocked account (403 `ACCOUNT_BLOCKED`, with `blockedUntil` and the fine of the active
+   sanction); slot unknown or not visible to the caller (404, DESIGN §3: students outside
+   the opening hours, non-admins on inactive facilities); monthly limit (422
+   `MONTHLY_LIMIT_REACHED`); facility not `active` or a closure over the slot (409
+   `FACILITY_CLOSED`, also for the admin on an inactive facility); slot already started (422
+   `SLOT_IN_PAST`); slot occupied (409 `SLOT_TAKEN`); team (404 unknown, 403 when the user
+   is neither its captain nor a member, 422 `SPORT_MISMATCH`); `totalPlaces` (default the
+   facility's capacity; more answers 400). Then the booking is created `pending` when the
+   slot's price > 0, otherwise `confirmed` with `confirmed_at`, and the captain is added to
+   `booking_participants` as `joined`, so `joinedPlaces` counts them.
+   - The monthly limit counts the bookings of the **slot's local month**, from
+     `v_monthly_bookings` (pending, confirmed, checked-in, no-show), so a booking for next
+     month uses next month's allowance, as the profile's `bookingsThisMonth` does.
+   - A block whose `blocked_until` has passed no longer stops a booking (no job reopens
+     accounts yet, §5, 8).
+   - `details.auctionAvailable` is true when the slot has an auction still open
+     (`auction_closes_at` in the future); auctions themselves are not in the MVP.
+   - The slot is locked in its own statement before it is read: under READ COMMITTED, a
+     single `SELECT ... FOR UPDATE` re-checks only the locked row, and its subqueries would
+     miss a booking committed while it waited. Checked by a test with 8 simultaneous
+     requests (one 201, seven 409); with the single statement the test fails.
+   *Rejected:* the current month for the limit (a student could book every day of next
+   month on the last day of this one); relying on the unique index alone (the second
+   request would get a 500 instead of `SLOT_TAKEN`); letting any user book with any team.
 
 ---
 
