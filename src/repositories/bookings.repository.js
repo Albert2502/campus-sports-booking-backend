@@ -126,9 +126,14 @@ async function releaseExpiredHolds(holdMinutes, options = {}) {
      WHERE status = 'pending'
        AND created_at <= now() - make_interval(mins => :holdMinutes)
        ${options.slotId === undefined ? '' : 'AND slot_id = :slotId'}
+       ${options.bookingId === undefined ? '' : 'AND id = :bookingId'}
      RETURNING id`,
     {
-      replacements: { holdMinutes, slotId: options.slotId },
+      replacements: {
+        holdMinutes,
+        slotId: options.slotId,
+        bookingId: options.bookingId,
+      },
       transaction: options.transaction,
     },
   );
@@ -380,6 +385,59 @@ async function cancel(id, { cancelledBy, reason }, transaction) {
 }
 
 /**
+ * Locks the booking's row until the end of the transaction, then reads what
+ * a payment checks (the lock has its own statement, as in lockBooking).
+ * @param {number} id
+ * @param {import('sequelize').Transaction} transaction
+ * @return {Promise<?{captainId: number, status: string, createdAt: Date,
+ *     price: string}>}
+ */
+async function lockBookingForPayment(id, transaction) {
+  await sequelize.query('SELECT 1 FROM bookings WHERE id = :id FOR UPDATE', {
+    replacements: { id },
+    transaction,
+  });
+  const [booking] = await sequelize.query(
+    `SELECT b.captain_id AS "captainId", b.status,
+            b.created_at AS "createdAt", ${SLOT_PRICE} AS price
+     FROM bookings b
+     JOIN time_slots s ON s.id = b.slot_id
+     JOIN facilities f ON f.id = s.facility_id
+     WHERE b.id = :id`,
+    { replacements: { id }, type: QueryTypes.SELECT, transaction },
+  );
+  return booking ?? null;
+}
+
+/**
+ * @param {{userId: number, bookingId: number, amount: number,
+ *     method: string, providerRef: string, status: string}} fields
+ * @param {import('sequelize').Transaction} transaction
+ * @return {Promise<void>}
+ */
+async function insertPayment(fields, transaction) {
+  await sequelize.query(
+    `INSERT INTO payments (user_id, booking_id, amount, method, provider_ref,
+                           status)
+     VALUES (:userId, :bookingId, :amount, :method, :providerRef, :status)`,
+    { replacements: fields, transaction },
+  );
+}
+
+/**
+ * @param {number} id
+ * @param {import('sequelize').Transaction} transaction
+ * @return {Promise<void>}
+ */
+async function confirm(id, transaction) {
+  await sequelize.query(
+    `UPDATE bookings SET status = 'confirmed', confirmed_at = now()
+     WHERE id = :id`,
+    { replacements: { id }, transaction },
+  );
+}
+
+/**
  * Marks the booking's accepted payments as refunded.
  * @param {number} bookingId
  * @param {import('sequelize').Transaction} transaction
@@ -407,6 +465,9 @@ module.exports = {
   findParticipants,
   findPayments,
   lockBooking,
+  lockBookingForPayment,
+  insertPayment,
+  confirm,
   cancel,
   refundPayments,
 };

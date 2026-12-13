@@ -871,17 +871,22 @@ paths:
       - $ref: '#/components/parameters/BookingId'
     post:
       tags: [Plăți]
-      summary: Plătește rezervarea sau un loc în meciul deschis (Pay)
+      summary: Plătește rezervarea (Pay)
       description: |
         Corespunde mesajelor `Pay(bookingId, paymentData)` și `Charge(amount, paymentData)` din diagrama de secvențe.
-        Suma e calculată de server:
-        - pentru căpitan: prețul slotului, durata în ore × `facilities.price_per_hour`;
-        - pentru alt utilizator, la un meci deschis: prețul unui loc, prețul slotului / `total_places`.
-          La plată acceptată, jucătorul e adăugat în `booking_participants` cu `status = joined`
-          (așa se alătură unui meci deschis); dacă nu mai sunt locuri → 422 `TEAM_FULL`.
-        - Plată acceptată → rezervarea devine `confirmed`, se generează codul QR și se trimite emailul (ConfirmBooking, SendConfirmationAndQR).
-        - Plată respinsă → 402 `PAYMENT_DECLINED`; pentru plata căpitanului slotul e eliberat (ReleaseSlot, `status = released`).
+        Deocamdată plătește doar căpitanul rezervării (alt utilizator → 403 `FORBIDDEN`); plata unui loc într-un
+        meci deschis nu e implementată încă.
+        Suma e calculată de server: prețul slotului, durata în ore × `facilities.price_per_hour`
+        (aceeași valoare ca `amountDue`); clientul nu o trimite.
+        Procesatorul de plăți e simulat: tokenul `tok_test_decline` e respins, orice alt token e acceptat.
         Datele cardului nu ajung la server: clientul trimite doar tokenul primit de la furnizorul de plăți.
+        - Plată acceptată → rezervarea devine `confirmed` (`confirmedAt`) și răspunsul e 201 cu plata și rezervarea.
+        - Plată respinsă → 402 `PAYMENT_DECLINED`, cu `details.holdExpiresAt`. Plata respinsă se salvează
+          (`status = declined`), dar rezervarea rămâne `pending` și își păstrează slotul până expiră
+          reținerea: clientul poate încerca din nou aceeași rută sau poate anula cu `POST /bookings/{bookingId}/cancel`.
+        - Rezervarea e deja `confirmed` sau `checked_in` → 409 `ALREADY_PAID`.
+        - Rezervarea e `cancelled`, `released` sau `no_show`, sau reținerea ei a expirat (rezervarea devine
+          `released`) → 409 `ALREADY_CANCELLED`.
       operationId: payBooking
       requestBody:
         required: true
@@ -898,13 +903,23 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402':
-          description: Plată respinsă (`PAYMENT_DECLINED`)
+          description: >-
+            Plată respinsă (`PAYMENT_DECLINED`); rezervarea rămâne `pending`, iar `details.holdExpiresAt`
+            e momentul în care expiră reținerea
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+              example:
+                code: PAYMENT_DECLINED
+                message: Plata a fost refuzată. Poți încerca din nou sau poți anula rezervarea.
+                details: { holdExpiresAt: '2026-11-20T10:10:00Z' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '409':
+          description: Rezervarea e deja plătită (`ALREADY_PAID`) sau nu mai e activă (`ALREADY_CANCELLED`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /payments:
     get:
       tags: [Plăți]
@@ -2010,7 +2025,9 @@ components:
           enum: [card]
         providerToken:
           type: string
-          description: Tokenul de la furnizorul de plăți (în mediul de test, de ex. `tok_test_visa`)
+          minLength: 1
+          maxLength: 100
+          description: Tokenul de la furnizorul de plăți (în mediul de test, de ex. `tok_test_visa`; `tok_test_decline` simulează o plată respinsă), cel mult 100 de caractere
     Payment:
       type: object
       required: [id, amount, status, purpose, createdAt]

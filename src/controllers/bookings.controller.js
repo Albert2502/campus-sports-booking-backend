@@ -1,4 +1,5 @@
 const bookingCancelService = require('../services/booking-cancel.service');
+const bookingPaymentService = require('../services/booking-payment.service');
 const bookingsService = require('../services/bookings.service');
 
 async function createBooking(req, res) {
@@ -27,9 +28,22 @@ async function cancelBooking(req, res) {
   );
 }
 
+async function payBooking(req, res) {
+  res
+    .status(201)
+    .json(
+      await bookingPaymentService.payBooking(
+        req.valid.params.bookingId,
+        req.user,
+        req.valid.body,
+      ),
+    );
+}
+
 module.exports = {
   createBooking,
   listBookings,
   getBooking,
   cancelBooking,
+  payBooking,
 };

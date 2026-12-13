@@ -88,7 +88,18 @@ const cancelBookingBody = z.object({
     .optional(),
 });
 
+/** POST /bookings/{bookingId}/payments: `PaymentRequest`. */
+const paymentBody = z.object({
+  method: z.literal('card', { error: 'Metoda de plată este card.' }),
+  providerToken: z
+    .string({ error: 'Tokenul de plată lipsește.' })
+    .min(1, { error: 'Tokenul de plată lipsește.' })
+    // payments.provider_ref is VARCHAR(100); keep the token within the same.
+    .max(100, { error: 'Tokenul de plată are cel mult 100 de caractere.' }),
+});
+
 module.exports = {
+  paymentBody,
   createBookingBody,
   listBookingsQuery,
   bookingParams,
