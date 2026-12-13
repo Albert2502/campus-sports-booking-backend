@@ -377,6 +377,24 @@ booking/sanction, opening hours both-or-neither and `closes_at > opens_at`.
    then nobody is really charged. The captain and the players get the cancellation email,
    with the reason. *Rejected:* a separate admin endpoint (the contract has one); refusing
    to cancel checked-in or no-show bookings (the contract says any booking, at any time).
+17. **Paying a booking with a simulated processor (2026-12-13, CB-30).**
+   `POST /bookings/{id}/payments`, captain only (403 otherwise; paying a place in an open
+   match comes with the teams work). One transaction on the locked booking row, so two
+   payments cannot both succeed. The amount is the slot's price, computed on the server.
+   - **No real provider yet (owner's decision):** `src/services/payment-processor.js` stands
+     in for it (`TODO(CB-29)`): the token `tok_test_decline` is declined, any other token is
+     accepted. Every attempt is saved in `payments` (`accepted` or `declined`).
+   - **Accepted:** the booking becomes `confirmed` (`confirmed_at`); 201 `{payment, booking}`.
+     The QR code and the email come with CB-31 / CB-32.
+   - **Declined (changed 2026-12-13, owner's decision):** 402 `PAYMENT_DECLINED` and the
+     booking **stays `pending`** until its hold expires, so the user can retry or cancel
+     (`POST /bookings/{id}/cancel`). The contract and CB-30 first said a decline releases the
+     slot at once; that left no way to retry.
+   - Already confirmed → 409 `ALREADY_PAID`; cancelled, released or no-show → 409
+     `ALREADY_CANCELLED`; a pending booking whose hold expired before the job ran is released
+     here, then 409 `ALREADY_CANCELLED`.
+   *Rejected:* a frontend-only "payment accepted" page (the booking would still expire after
+   the hold); releasing the slot on a decline (no retry).
 
 ---
 

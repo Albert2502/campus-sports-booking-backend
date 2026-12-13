@@ -8,6 +8,7 @@ const {
   cancelBookingBody,
   createBookingBody,
   listBookingsQuery,
+  paymentBody,
 } = require('../validation/booking');
 
 const router = express.Router();
@@ -36,6 +37,13 @@ router.post(
   validate(bookingParams, 'params'),
   validate(cancelBookingBody),
   bookingsController.cancelBooking,
+);
+router.post(
+  '/:bookingId/payments',
+  requireAuth,
+  validate(bookingParams, 'params'),
+  validate(paymentBody),
+  bookingsController.payBooking,
 );
 
 module.exports = router;
