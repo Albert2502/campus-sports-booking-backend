@@ -3,7 +3,7 @@
 Where the project actually stands, kept up to date as milestones land and issues get fixed.
 `docs/DESIGN.md` is the decision record and changes rarely; this file changes often.
 
-_Last updated: 2026-12-13._
+_Last updated: 2026-12-14._
 
 ## Current work
 
@@ -63,6 +63,10 @@ _None._
 
 ## Not yet verified
 
+- `docker/date-initiale.sql` and `docker/cont-nou.sql` (2026-12-14) were run with psql on the
+  local PostgreSQL (accounts log in through the API, a second run and a duplicate email are
+  refused), not inside the `db` container; the install steps in
+  `docs/Manual de utilizare v1.0.docx` were not run with Docker.
 - Docker setup (CB-52): not built in the dev container (no Docker). The owner ran the local
   stack on 2026-11-27 and logged in as admin after `db:demo`; image upload through nginx was
   not reported. The Pangolin `docker-compose.yml` was not run. To check locally:

@@ -42,10 +42,18 @@ Needs Docker with Compose, and the frontend cloned next to this repo
    external `pangolin_frontend` network, where Pangolin reaches it as
    `campus-sports-web:80`, and nginx there forwards `/api` and `/uploads` to
    the API.
-3. Optional, run by hand once on a new database:
-   `docker compose exec api npm run db:demo` loads the test data (seed, the
-   password `parola123` for the seed accounts, slots for the next 14 days).
-   Nothing is seeded automatically.
+3. Run by hand once on a new database, one of:
+   - clean data for real use: `docker/date-initiale.sql` adds the default rules,
+     the four sports and the admin account, without test data:
+     `docker compose exec -T db psql -U <DB_USER> -d <DB_NAME> -v email=<admin email>
+     -v nume="<full name>" -v parola=<temporary password> < docker/date-initiale.sql`;
+     more accounts with `docker/cont-nou.sql` (also `-v rol=student|profesor|admin`);
+     slots with `docker compose exec -T api npm run db:dev-slots` (daily);
+   - test data: `docker compose exec api npm run db:demo` loads the seed, the
+     password `parola123` for the seed accounts and slots for the next 14 days.
+
+   Nothing is seeded automatically. The full install guide, from `git clone` on, is
+   the user manual (in Romanian): `docs/Manual de utilizare v1.0.docx`.
 
 `docker compose down` stops everything; `docker compose down -v` also deletes
 the database and the uploaded images, so `db:demo` can be run again.
